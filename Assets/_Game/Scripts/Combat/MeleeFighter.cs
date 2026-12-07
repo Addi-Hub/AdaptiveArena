@@ -34,50 +34,72 @@ public sealed class MeleeFighter : MonoBehaviour
     private const float MoveSpeed = 5f;
     private const float KnockbackDuration = 0.18f;
 
+    // Ignore sub-microsecond duration rounding at exact physics-tick boundaries.
+    private const double TimerTolerance = 0.000001;
+    private static bool BeforeDeadline(double deadline) => Time.timeAsDouble + TimerTolerance < deadline;
+
     private Rigidbody2D body;
     private Vector2 spawnPosition;
     private float spawnRotation;
     private FighterEffects effects;
     private Attack activeAttack;
-    private bool activeAttackIsHeavy;
+    private int attackSerial;
+    private bool activeHeavy;
+    private float attackStartedAt;
+    private Vector2 attackOwnStart, attackOtherStart, attackAxis;
     private float windupRemaining;
     private float recoveryRemaining;
-    private float dodgeEndsAt;
-    private float dodgeReadyAt;
+    private double dodgeEndsAt;
+    private double dodgeReadyAt;
     private Vector2 dodgeDirection;
     private float healRemaining;
     private bool roundEnded;
     private Vector2 knockbackVelocity;
-    private float knockbackEndsAt;
+    private double knockbackEndsAt;
 
     public int Health { get; private set; }
     public int MaxHealth => maxHealth;
     public int HealCharges { get; private set; } = MaxHealCharges;
     public bool IsAlive => Health > 0;
     public bool IsWindingUp => windupRemaining > 0f;
-    public bool IsDodging => Time.time < dodgeEndsAt;
+    // Visible sword windup cues only; no recovery, queued intent or future action.
+    public float VisibleAttackType => IsWindingUp ? (activeHeavy ? -1f : 1f) : 0f;
+    public float VisibleWindupProgress => IsWindingUp && activeAttack.windup > 0f
+        ? Mathf.Clamp01(1f - windupRemaining / activeAttack.windup) : 0f;
+    public bool IsDodging => BeforeDeadline(dodgeEndsAt);
     public bool IsHealing => healRemaining > 0f;
-    public bool IsDodgeReady => !roundEnded && Time.time >= dodgeReadyAt;
+    public bool IsDodgeReady => !roundEnded && !BeforeDeadline(dodgeReadyAt);
     public float GetAttackReach(bool isHeavy) => isHeavy ? heavy.reach : light.reach;
     public float MaxAttackReach => Mathf.Max(light.reach, heavy.reach);
     public Vector2 FacingDirection { get; private set; } = Vector2.right;
-    public event System.Action<bool> AttackStarted;
-    public enum WindupCancellation { Dodge, Knockout, RoundEnd }
-    public enum AttackRejection { Windup, Recovery, Dodging, Healing, RoundEnded, FighterDefeated, InvalidDirection }
-    public event System.Action<AttackRejection> AttackRejected;
-    public event System.Action<WindupCancellation> WindupCancelled;
-    public event System.Action<bool, int> HitLanded;
-    public event System.Action<int> HealthRestored;
-    public event System.Action AttackDodged;
-    public event System.Action<bool, float, float, float, float, string, int> SwingResolved;
+    public event System.Action<string, int> RecordedAction;
+    [System.Serializable] public sealed class AttackSample {
+        public int attackId, damage;
+        public string stage, reason;
+        public bool heavy, inRange, inCone, opponentDodging;
+        public float age, distance, angle, reach, halfCone, aimX, aimY;
+        public float ownRetreatDisplacement, opponentRetreatDisplacement;
+    }
+    public event System.Action<AttackSample> AttackObserved;
+    private void ObserveAttack(string stage, string reason, int damage = 0) {
+        if(AttackObserved == null) return;
+        Vector2 offset=opponent.body.position-body.position;
+        AttackObserved(new AttackSample { attackId=attackSerial,stage=stage,reason=reason,heavy=activeHeavy,
+            age=Time.fixedTime-attackStartedAt,distance=offset.magnitude,angle=Vector2.Angle(FacingDirection,offset),
+            reach=activeAttack.reach,halfCone=activeAttack.coneAngle*.5f,
+            ownRetreatDisplacement=-Vector2.Dot(body.position-attackOwnStart,attackAxis),
+            opponentRetreatDisplacement=Vector2.Dot(opponent.body.position-attackOtherStart,attackAxis),
+            inRange=offset.sqrMagnitude<=activeAttack.reach*activeAttack.reach,
+            inCone=Vector2.Angle(FacingDirection,offset)<=activeAttack.coneAngle*.5f,
+            opponentDodging=opponent.IsDodging,damage=damage,aimX=FacingDirection.x,aimY=FacingDirection.y });
+    }
+    public Vector2 LastMovementInput { get; private set; }
 
     public void Face(Vector2 direction)
     {
         if (direction.sqrMagnitude > 0.0001f)
             FacingDirection = direction.normalized;
     }
-
-    public bool IsAttackReady => CanAct;
 
     private bool CanAct => !roundEnded && IsAlive && opponent.IsAlive && !IsWindingUp
         && recoveryRemaining <= 0f && !IsDodging && !IsHealing;
@@ -95,32 +117,19 @@ public sealed class MeleeFighter : MonoBehaviour
     public bool TryAttack(bool isHeavy, Vector2 direction)
     {
         if (!CanAct || direction.sqrMagnitude < 0.0001f)
-        {
-            if (AttackRejected != null)
-                AttackRejected.Invoke(GetAttackRejection());
             return false;
-        }
 
         activeAttack = isHeavy ? heavy : light;
-        activeAttackIsHeavy = isHeavy;
+        attackSerial++; activeHeavy=isHeavy; attackStartedAt=Time.fixedTime;
+        attackOwnStart=body.position; attackOtherStart=opponent.body.position;
+        attackAxis=(attackOtherStart-attackOwnStart).normalized;
         Face(direction);
         windupRemaining = activeAttack.windup;
         effects.WindUp(activeAttack.reach, activeAttack.coneAngle,
             activeAttack.windup, isHeavy);
-        AttackStarted?.Invoke(isHeavy);
+        ObserveAttack("start", "accepted");
+        RecordedAction?.Invoke(isHeavy ? "heavy" : "light", 0);
         return true;
-    }
-
-    private AttackRejection GetAttackRejection()
-    {
-        // Report the first blocking condition, so each rejected choice is counted once.
-        if (roundEnded) return AttackRejection.RoundEnded;
-        if (!IsAlive || !opponent.IsAlive) return AttackRejection.FighterDefeated;
-        if (IsWindingUp) return AttackRejection.Windup;
-        if (recoveryRemaining > 0f) return AttackRejection.Recovery;
-        if (IsDodging) return AttackRejection.Dodging;
-        if (IsHealing) return AttackRejection.Healing;
-        return AttackRejection.InvalidDirection;
     }
 
     public bool TryDodge(Vector2 direction)
@@ -129,14 +138,17 @@ public sealed class MeleeFighter : MonoBehaviour
             || direction.sqrMagnitude < 0.0001f)
             return false;
 
-        CancelWindup(WindupCancellation.Dodge);
+        if (IsWindingUp) { ObserveAttack("cancel", "dodge"); RecordedAction?.Invoke("attack_cancel", 0); }
+        if (IsHealing) RecordedAction?.Invoke("heal_cancel", 0);
+        windupRemaining = 0f;
         recoveryRemaining = 0f;
         healRemaining = 0f;
         effects.CancelAttack();
         dodgeDirection = direction.normalized;
         knockbackEndsAt = 0f;
-        dodgeEndsAt = Time.time + dodgeDuration;
+        dodgeEndsAt = Time.timeAsDouble + dodgeDuration;
         dodgeReadyAt = dodgeEndsAt + dodgeCooldown;
+        RecordedAction?.Invoke("dodge", 0);
         return true;
     }
 
@@ -147,6 +159,7 @@ public sealed class MeleeFighter : MonoBehaviour
 
         HealCharges--;
         healRemaining = HealDuration;
+        RecordedAction?.Invoke("heal", 0);
         return true;
     }
 
@@ -158,8 +171,9 @@ public sealed class MeleeFighter : MonoBehaviour
 
     public Vector2 GetMovementVelocity(Vector2 input)
     {
-        if (Time.time < knockbackEndsAt)
-            return knockbackVelocity * Mathf.Clamp01((knockbackEndsAt - Time.time) / KnockbackDuration);
+        LastMovementInput = Vector2.ClampMagnitude(input, 1f);
+        if (BeforeDeadline(knockbackEndsAt))
+            return knockbackVelocity * Mathf.Clamp01((float)((knockbackEndsAt - Time.timeAsDouble) / KnockbackDuration));
         if (roundEnded || !IsAlive)
             return Vector2.zero;
         if (IsDodging)
@@ -181,8 +195,7 @@ public sealed class MeleeFighter : MonoBehaviour
             {
                 int restored = Mathf.Min(maxHealth - Health, HealAmount);
                 Health += restored;
-                if (restored > 0)
-                    HealthRestored?.Invoke(restored);
+                RecordedAction?.Invoke("heal_complete", restored);
                 effects.HealComplete();
             }
         }
@@ -200,34 +213,14 @@ public sealed class MeleeFighter : MonoBehaviour
         effects.Swing();
         recoveryRemaining = activeAttack.recovery;
         Vector2 offset = opponent.body.position - body.position;
-        bool inRange = offset.sqrMagnitude <= activeAttack.reach * activeAttack.reach;
-        float angle = inRange || SwingResolved != null ? Vector2.Angle(FacingDirection, offset) : 0f;
-        float halfCone = activeAttack.coneAngle * 0.5f;
-        bool inCone = angle <= halfCone;
-        bool targetAlive = opponent.IsAlive;
-        int damageDealt = 0;
-        if (targetAlive && inRange && inCone)
+        if (opponent.IsAlive && IsInsideAttack(offset))
         {
             Vector2 pushDirection = offset.sqrMagnitude > 0.0001f ? offset.normalized : FacingDirection;
-            damageDealt = opponent.TakeDamage(activeAttack.damage, pushDirection);
-            if (damageDealt > 0)
-                HitLanded?.Invoke(activeAttackIsHeavy, damageDealt);
+            int dealt = opponent.TakeDamage(activeAttack.damage, pushDirection);
+            ObserveAttack("resolve", dealt > 0 ? "hit" : "invulnerable", dealt);
+            if (dealt > 0) RecordedAction?.Invoke("hit", dealt);
         }
-
-        if (SwingResolved != null)
-        {
-            string outcome = (targetAlive, inRange, inCone, damageDealt) switch
-            {
-                (false, _, _, _) => "target_defeated",
-                (_, false, false, _) => "range_and_aim",
-                (_, false, _, _) => "out_of_range",
-                (_, _, false, _) => "outside_cone",
-                (_, _, _, 0) => "dodged",
-                _ => "hit"
-            };
-            SwingResolved.Invoke(activeAttackIsHeavy, offset.magnitude, activeAttack.reach,
-                angle, halfCone, outcome, damageDealt);
-        }
+        else ObserveAttack("resolve", !opponent.IsAlive ? "opponent_dead" : "miss");
     }
 
     private bool IsInsideAttack(Vector2 offset)
@@ -239,6 +232,7 @@ public sealed class MeleeFighter : MonoBehaviour
     public void ResetForRound(Vector2 facing)
     {
         Health = maxHealth;
+        LastMovementInput = Vector2.zero;
         HealCharges = MaxHealCharges;
         roundEnded = false;
         activeAttack = default;
@@ -255,39 +249,35 @@ public sealed class MeleeFighter : MonoBehaviour
 
     public void EndRound()
     {
+        if(IsWindingUp) ObserveAttack("cancel", "round_end");
         roundEnded = true;
-        CancelWindup(WindupCancellation.RoundEnd);
+        windupRemaining = 0f;
         healRemaining = 0f;
         dodgeEndsAt = 0f;
         effects.CancelWindup();
         body.linearVelocity = Vector2.zero;
     }
 
-    private void CancelWindup(WindupCancellation reason)
-    {
-        bool wasWindingUp = IsWindingUp;
-        windupRemaining = 0f;
-        if (wasWindingUp)
-            WindupCancelled?.Invoke(reason);
-    }
-
     private int TakeDamage(int damage, Vector2 pushDirection)
     {
         if (IsDodging)
         {
-            AttackDodged?.Invoke();
+            RecordedAction?.Invoke("attack_dodged", 0);
             return 0;
         }
 
         int damageDealt = Mathf.Min(Health, damage);
         Health -= damageDealt;
+        RecordedAction?.Invoke("damage", damageDealt);
         knockbackVelocity = pushDirection * (4f + damage * 0.12f);
-        knockbackEndsAt = Time.time + KnockbackDuration;
+        knockbackEndsAt = Time.timeAsDouble + KnockbackDuration;
         effects.Hit();
         if (IsAlive)
             return damageDealt;
 
-        CancelWindup(WindupCancellation.Knockout);
+        if (IsWindingUp) { ObserveAttack("cancel", "knockout"); RecordedAction?.Invoke("attack_cancel", 0); }
+        if (IsHealing) RecordedAction?.Invoke("heal_cancel", 0);
+        windupRemaining = 0f;
         healRemaining = 0f;
         effects.CancelWindup();
         body.linearVelocity = Vector2.zero;

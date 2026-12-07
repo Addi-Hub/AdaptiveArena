@@ -1,2 +1,4 @@
+# Python 3.10.12; use the existing adaptive-arena conda environment.
 mlagents==1.1.0
-torch==2.2.2
+mlagents-envs==1.1.0
+setuptools<81

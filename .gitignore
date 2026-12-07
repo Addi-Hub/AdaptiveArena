@@ -120,7 +120,7 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 
-# ML-Agents outputs and local experiment artifacts
+# Historical experiment artifacts (preserved locally after learning cleanup)
 /results/
 /training/results/
 /Assets/_Game/LocalEvaluation/
@@ -131,3 +131,7 @@ __pycache__/
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# ML-Agents recreates profiler timers on shutdown; these are not research results.
+/Assets/ML-Agents/
+/Assets/ML-Agents.meta

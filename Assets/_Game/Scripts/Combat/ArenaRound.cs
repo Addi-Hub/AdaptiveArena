@@ -7,29 +7,51 @@ public sealed class ArenaRound : MonoBehaviour
 
     [SerializeField] private MeleeFighter player;
     [SerializeField] private MeleeFighter opponent;
-    [SerializeField, Min(1f)] private float duration = 60f;
     [SerializeField] private bool showHud = true;
 
-    private float remaining;
     public Outcome Result { get; private set; }
-    public float TimeFractionRemaining => remaining / duration;
     public event System.Action<Outcome> RoundEnded;
     public event System.Action RoundReset;
     private GUIStyle label;
     private GUIStyle number;
     private GUIStyle timer;
 
-    private void Awake()
+    private ArenaMatchRecorder recorder;
+    private string startupError;
+#if UNITY_EDITOR
+    internal bool IsolatedAdaptiveCheck { get; set; }
+#endif
+
+    private void Start()
     {
-        remaining = duration;
+#if UNITY_EDITOR
+        if (IsolatedAdaptiveCheck) return; // Fixture rounds must never enter human research recordings.
+#endif
+        if (ArenaAdaptiveSession.Active != null)
+        {
+            ArenaAdaptiveSession.Active.Attach(this, player, opponent);
+            return; // Adaptive decision traces have their own provenance and storage.
+        }
+        if (ArenaMainMenu.UseTrainedBot)
+        {
+            try { gameObject.AddComponent<ArenaTrainedOpponent>().Initialize(this, player, opponent); }
+            catch (System.Exception error)
+            {
+                startupError = "Trained AI unavailable - " + error.Message + " (Esc: menu)";
+                player.EndRound(); opponent.EndRound();
+                enabled = true;
+                return;
+            }
+        }
+        recorder = gameObject.AddComponent<ArenaMatchRecorder>();
+        recorder.Initialize(this, player, opponent);
     }
 
     private void FixedUpdate()
     {
-        if (Result != Outcome.InProgress)
+        if (startupError != null || Result != Outcome.InProgress)
             return;
 
-        remaining = Mathf.Max(0f, remaining - Time.fixedDeltaTime);
         if (!player.IsAlive || !opponent.IsAlive)
         {
             if (player.IsAlive == opponent.IsAlive)
@@ -37,10 +59,7 @@ public sealed class ArenaRound : MonoBehaviour
             else
                 Result = player.IsAlive ? Outcome.PlayerWin : Outcome.OpponentWin;
         }
-        else if (remaining <= 0f)
-        {
-            Result = Outcome.Timeout;
-        }
+
 
         if (Result != Outcome.InProgress)
         {
@@ -52,9 +71,9 @@ public sealed class ArenaRound : MonoBehaviour
 
     public void ResetRound()
     {
+        if (startupError != null) return;
         player.ResetForRound(Vector2.right);
         opponent.ResetForRound(Vector2.left);
-        remaining = duration;
         Result = Outcome.InProgress;
         RoundReset?.Invoke();
     }
@@ -72,7 +91,7 @@ public sealed class ArenaRound : MonoBehaviour
         if (scale <= 0f)
             return;
 
-        float width = Screen.width / scale;
+        float width = Screen.width / scale - (ArenaAdaptiveSession.Active != null ? ArenaAdaptiveSession.SidebarWidth : 0f);
         float height = Screen.height / scale;
         Matrix4x4 previousMatrix = GUI.matrix;
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f)) * previousMatrix;
@@ -80,13 +99,16 @@ public sealed class ArenaRound : MonoBehaviour
         float barWidth = (width - 160f) / 2f;
         DrawFighter(new Rect(24, 34, barWidth, 28), player, "PLAYER", false,
             new Color(0.18f, 0.83f, 0.75f));
-        DrawFighter(new Rect(width - 24f - barWidth, 34, barWidth, 28), opponent, "OPPONENT", true,
+        DrawFighter(new Rect(width - 24f - barWidth, 34, barWidth, 28), opponent, ArenaAdaptiveSession.Active != null ? "ADAPTIVE AI" : ArenaMainMenu.UseTrainedBot ? "TRAINED AI" : "OPPONENT", true,
             new Color(0.98f, 0.40f, 0.37f));
 
-        Rect clock = new Rect(width / 2f - 46f, 17, 92, 63);
-        Fill(clock, new Color(0.06f, 0.08f, 0.12f, 0.97f));
-        Fill(new Rect(clock.x, clock.yMax - 3f, clock.width, 3f), new Color(0.91f, 0.68f, 0.34f));
-        GUI.Label(clock, Mathf.CeilToInt(remaining).ToString("00"), timer);
+        GUI.Label(new Rect(width / 2f - 70f, 17, 140f, 40f), "DUEL", timer);
+        if (startupError != null)
+            GUI.Label(new Rect(24, height / 2f, width - 48, 60), startupError, label);
+        else if (ArenaMainMenu.UseTrainedBot)
+            GUI.Label(new Rect(24, height - 60, width - 48, 25), "FROZEN AI  |  MIRRORED CONTROLS  |  LEARNING OFF  |  ESC: MENU", label);
+        if (recorder != null && recorder.Error != null)
+            GUI.Label(new Rect(24, height - 38, width - 48, 30), "Recording failed - " + recorder.Error, label);
 
         if (Result != Outcome.InProgress)
         {
@@ -96,7 +118,7 @@ public sealed class ArenaRound : MonoBehaviour
             {
                 Outcome.PlayerWin => "You win",
                 Outcome.OpponentWin => "Opponent wins",
-                Outcome.DoubleKnockout => "Draw — double knockout",
+                Outcome.DoubleKnockout => "Double knockout - both win",
                 _ => "Draw — time expired"
             };
             GUI.Label(new Rect(panel.x, panel.y + 8f, panel.width, 45), message, number);

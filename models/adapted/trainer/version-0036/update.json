@@ -1,0 +1,126 @@
+{
+  "state": "updated",
+  "updated": true,
+  "version": 36,
+  "triggerMatchId": "4bc47905037645e6a2165f52d6f5f7b3",
+  "matchIds": [
+    "387aad88d8794ab0ae5f5f4f70775a24",
+    "4bc47905037645e6a2165f52d6f5f7b3",
+    "bae4674baf4d48bea4c79643d9595c67",
+    "d8291d82552f485b8c33816bf0d8acc1"
+  ],
+  "samples": 1624,
+  "minibatches": 13,
+  "metrics": [
+    {
+      "policyLoss": -0.0100208455696702,
+      "valueLoss": 0.015482896938920021,
+      "entropy": 2.7498507499694824,
+      "kl": 3.302112077108177e-07,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": -0.06003919243812561,
+      "valueLoss": 0.014568764716386795,
+      "entropy": 2.761115550994873,
+      "kl": 1.1502888810355216e-06,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": -0.07035466283559799,
+      "valueLoss": 0.01645641215145588,
+      "entropy": 2.741532564163208,
+      "kl": 2.350125896555255e-06,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": 0.03088565357029438,
+      "valueLoss": 0.011316312476992607,
+      "entropy": 2.762596607208252,
+      "kl": 2.782626779662678e-06,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": 0.057687122374773026,
+      "valueLoss": 0.015967193990945816,
+      "entropy": 2.769833564758301,
+      "kl": 3.707196128743817e-06,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": 0.2287641167640686,
+      "valueLoss": 0.007840495556592941,
+      "entropy": 2.760105848312378,
+      "kl": 4.382042334327707e-06,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": -0.14542509615421295,
+      "valueLoss": 0.012704085558652878,
+      "entropy": 2.7553656101226807,
+      "kl": 6.067195045034168e-06,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": -0.0906098484992981,
+      "valueLoss": 0.0211603082716465,
+      "entropy": 2.750938653945923,
+      "kl": 9.19390640774509e-06,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": 0.15396688878536224,
+      "valueLoss": 0.007537331897765398,
+      "entropy": 2.7466840744018555,
+      "kl": 1.2493449503381271e-05,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": -0.04549539089202881,
+      "valueLoss": 0.012862139381468296,
+      "entropy": 2.760662794113159,
+      "kl": 1.736389094730839e-05,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": 0.10652482509613037,
+      "valueLoss": 0.012814446352422237,
+      "entropy": 2.7469606399536133,
+      "kl": 2.3255061023519374e-05,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": -0.14132143557071686,
+      "valueLoss": 0.014441320672631264,
+      "entropy": 2.7484867572784424,
+      "kl": 3.155008744215593e-05,
+      "clipFraction": 0.0
+    },
+    {
+      "policyLoss": -0.01479928009212017,
+      "valueLoss": 0.009834827855229378,
+      "entropy": 2.764594554901123,
+      "kl": 3.89375418308191e-05,
+      "clipFraction": 0.0
+    }
+  ],
+  "settings": {
+    "learningRate": 1e-05,
+    "clip": 0.1,
+    "epochs": 1,
+    "minibatch": 128,
+    "gamma": 0.999,
+    "gaeLambda": 0.95,
+    "entropyCoefficient": 0.001,
+    "maxGradientNorm": 0.5,
+    "targetKL": 0.01,
+    "minimumTransitions": 256,
+    "maximumUpdateTransitions": 100000,
+    "normalization": "frozen",
+    "returnEstimation": "full-completed-match GAE"
+  },
+  "actorBefore": "83b9fb953cf1192f65054bc8fbf7eefe4384d8811b9088d7e8aae96d65d03779",
+  "actorAfter": "669139427fa6e5a39a6c06ddf71178528fdaf6bb5bd0eaa2851f34093d3739f5",
+  "checkpointSha256": "6c38040b3cbee91ca8c5128d001dd3d7f98647cf8a82c6086b42aa78df3a0ab2",
+  "onnxSha256": "2581db1880fc18d9a4a9cbf54c6366811f367178475799175e5f247c3ff9819e"
+}

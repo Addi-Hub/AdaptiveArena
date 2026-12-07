@@ -841,7 +841,6 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   player: {fileID: 1103}
   attackInterval: 3
-  arenaFloor: {fileID: 1012}
 --- !u!114 &1107
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -852,7 +851,6 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   player: {fileID: 1106}
   opponent: {fileID: 1206}
-  duration: 60
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

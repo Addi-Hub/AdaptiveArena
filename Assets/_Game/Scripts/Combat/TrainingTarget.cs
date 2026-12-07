@@ -7,19 +7,31 @@ public sealed class TrainingTarget : MonoBehaviour
     [SerializeField] private Rigidbody2D player;
     [SerializeField, Min(0.1f)] private float attackInterval = 3f;
     [SerializeField] private bool forceBaseline;
-    [SerializeField] private SpriteRenderer arenaFloor;
 
     private MeleeFighter fighter;
     private MeleeFighter playerFighter;
     private Rigidbody2D body;
     private ArenaRound round;
-    private float nextAttackAt;
+    private double nextAttackAt;
+    private string evaluationMode = "baseline";
     private bool baselineBot;
-    private bool sparringDodges;
     private bool nextAttackIsHeavy;
-    private SelfPlayFighterAgent trainedAgent;
-    private int ticksUntilDecision;
     public bool IsBaseline => baselineBot;
+
+    public void ResetBaselineTactics()
+    {
+        evaluationMode = "baseline";
+        baselineBot = true;
+        ResetTactics();
+    }
+
+    // Called only by frozen evaluation; normal gameplay retains the baseline controller.
+    public void ResetEvaluationTactics(string mode)
+    {
+        if(mode != "baseline" && mode != "stationary" && mode != "approaching")
+            throw new System.ArgumentException("Unknown evaluation opponent.");
+        ResetBaselineTactics(); evaluationMode = mode;
+    }
 
     private void Awake()
     {
@@ -31,50 +43,29 @@ public sealed class TrainingTarget : MonoBehaviour
         ResetTactics();
     }
 
-    private void Start()
-    {
-        if (arenaFloor != null && ArenaMainMenu.TrainedOpponent != null)
-        {
-            trainedAgent = SelfPlayFighterAgent.Attach(fighter, playerFighter, round,
-                arenaFloor.bounds, 1, ArenaMainMenu.TrainedOpponent);
-        }
-    }
-
     private void OnEnable() => round.RoundReset += ResetTactics;
     private void OnDisable() => round.RoundReset -= ResetTactics;
 
-    public void EnableTrainingOpponent(bool canDodge, bool useBaseline)
-    {
-        baselineBot = useBaseline;
-        sparringDodges = canDodge;
-        ResetTactics();
-        enabled = true;
-    }
-
     private void ResetTactics()
     {
-        ticksUntilDecision = 0;
-        trainedAgent?.EndEpisode();
         nextAttackAt = 0f;
         nextAttackIsHeavy = !baselineBot;
     }
 
     private void FixedUpdate()
     {
-        if (trainedAgent != null)
+        Vector2 direction = player.position - body.position;
+        fighter.Face(direction);
+        if(evaluationMode != "baseline")
         {
-            if (round.Result == ArenaRound.Outcome.InProgress && ticksUntilDecision-- <= 0)
-            {
-                trainedAgent.RequestDecision();
-                ticksUntilDecision = SelfPlayFighterAgent.DecisionPeriod - 1;
-            }
+            float stop = fighter.GetAttackReach(false) * .85f;
+            Vector2 move = evaluationMode == "approaching" && direction.sqrMagnitude > stop * stop
+                ? direction.normalized : Vector2.zero;
+            body.linearVelocity = fighter.GetMovementVelocity(move);
             return;
         }
 
-        Vector2 direction = player.position - body.position;
-        fighter.Face(direction);
-
-        if ((baselineBot || sparringDodges) && !fighter.IsHealing
+        if (baselineBot && !fighter.IsHealing
             && playerFighter.IsAboutToHit(body.position, 0.12f))
             fighter.TryDodge(-direction);
 
@@ -97,12 +88,12 @@ public sealed class TrainingTarget : MonoBehaviour
         body.linearVelocity = fighter.GetMovementVelocity(
             shouldApproach ? direction.normalized : Vector2.zero);
 
-        if (Time.fixedTime >= nextAttackAt
+        if (Time.fixedTimeAsDouble + 0.000001 >= nextAttackAt
             && direction.sqrMagnitude <= reach * reach
             && fighter.TryAttack(nextAttackIsHeavy, direction))
         {
             body.linearVelocity = Vector2.zero;
-            nextAttackAt = Time.fixedTime + (baselineBot ? 1.35f : attackInterval);
+            nextAttackAt = Time.fixedTimeAsDouble + (baselineBot ? 1.35f : attackInterval);
             if (baselineBot)
                 nextAttackIsHeavy = !nextAttackIsHeavy;
         }

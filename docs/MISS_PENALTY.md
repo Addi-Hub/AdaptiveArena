@@ -1,0 +1,17 @@
+# Completed-miss penalty screen
+
+Profile `quick-ppo-miss-penalty-v1`: fresh 500k total steps, 16 arenas, seed 4107. Start **Quick experiment: combined rewards + miss penalty** in Training. Compare with a fresh **Quick experiment: damage + dodge + facing** control. Previous results are preserved. No new training outcome is claimed.
+
+The sole reward difference from the combined-reward control is -.005 once per completed swing that misses through aim or range. Both failures together still receive one penalty. There is no penalty for rejected attack requests, own dodge cancellation, knockout interruption, round-end cancellation, a dead opponent or enemy dodge invulnerability. The existing actual strike event supplies the outcome; no broad estimate from distance or facing during windup is used.
+
+Other rewards stay: win +1, defeat -1, training timeout -.1 per fighter, actual damage dealt +.003/HP, damage taken 0, avoided enemy strike +.02, facing up to +.001/s with .03 episode cap, healing 0. A 15-HP hit earns +.045, equal to nine -.005 misses; this ratio is a proposed test value, not evidence of optimality. Rules and player abilities remain unchanged.
+
+Both presets retain default 50 decisions/s and identical quick PPO settings: normalized 256x2 MLP, batch 1024 / buffer 20480, LR .0002 linear over 500k, entropy .005 linear, gamma .999, rollout 512, three epochs, 30s rounds, snapshot 50k / swap 25k / team change 200k / pool 10 / latest .5, CPU four threads. Save every 125k; retain five. Training is pure self-play without demonstrations or scripted replacement actions.
+
+Main risk: reducing attacks can avoid penalties without improving combat. Compare attack frequency, completed misses, hits, damage, self-play timeouts and frozen baseline wins. Do not select by raw reward across different reward functions. If the treatment attacks less and still cannot win, that is not a successful outcome.
+
+Evaluate each final checkpoint against Baseline Bot for 200 matched scenarios, seed 2027, both sides. Report deterministic and sampled-action evaluations separately: the earlier diagnostics showed large action-mode differences. Intermediate checkpoints are exploratory. Use additional training seeds for promising candidates before extending the budget. This short single-seed test cannot establish universally best rewards; no overnight run is started automatically.
+
+Episodes now record miss counts, miss reward and total rewards including the miss component. TensorBoard metrics include completed misses per episode and miss reward per fighter. Notebook export prints the component where its recording flag is present; historical missing data remains explicit. Old presets default to zero miss penalty, and the Python bridge rejects coefficients that do not match the saved profile.
+
+Validation: native Unity check `check-20261202-150715-d04c7db6` passed 44 cases / 1,856 assertions, including aim-only, range-only and combined misses, learner credit, hit reward preservation, own dodge cancellation, invulnerability exclusion and reset. Twenty-one Python tests passed; the new test verifies identical PPO configuration to the combined control and rejects wrong coefficients. Foundation tests verify only the intended reward coefficient changes and no leakage into old presets. Editor/player compilation and 28 notebook code cells passed. This is implementation validation, not a trained-policy result.

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "baselineRun": "20261202-223014-e29d74fa",
+  "adaptedVersion": 36,
+  "adaptedSourceSession": "20261207-181417-aa867b5d",
+  "policyTransform": "reflect-right-start-v1",
+  "files": {
+    "models/adapted/session.json": {
+      "sha256": "9e9852274e494e1d65452d17bf1163f4c30f30d60bafdc14329649617887c4c7",
+      "bytes": 569
+    },
+    "models/baseline/checkpoint.pt": {
+      "sha256": "113ac16a6d1daa8012accc048e948c9c3910eb923fb4ad17128443713802187e",
+      "bytes": 1877538
+    },
+    "models/adapted/trainer/rollouts.jsonl": {
+      "sha256": "16165ac706443f4d8a9ca1936f42e9ec7ff77a9a8672ba86e05c1c9a453e8404",
+      "bytes": 901
+    },
+    "models/adapted/trainer/version-0036/ArenaDuel.onnx": {
+      "sha256": "2581db1880fc18d9a4a9cbf54c6366811f367178475799175e5f247c3ff9819e",
+      "bytes": 320612
+    },
+    "models/adapted/trainer/version-0036/checkpoint.pt": {
+      "sha256": "6c38040b3cbee91ca8c5128d001dd3d7f98647cf8a82c6086b42aa78df3a0ab2",
+      "bytes": 1877666
+    },
+    "models/adapted/trainer/version-0036/COMMITTED.json": {
+      "sha256": "061cab8414e2e6d80f6750bfd247690f456d823902bd905ee59ac7b0c7156467",
+      "bytes": 185
+    },
+    "models/adapted/trainer/version-0036/update.json": {
+      "sha256": "fdfd0ba99cdc65bafa2078e9c1c3356ccb3b9473455be2863371f0c12a471285",
+      "bytes": 3711
+    },
+    "Assets/_Game/Resources/Policies/ArenaDuelBaseline.onnx": {
+      "sha256": "d97c473b2c5076b982d659086029f641656f13bf3c576020aac1bbbf85a93f8b",
+      "bytes": 320612
+    }
+  }
+}

@@ -49,11 +49,14 @@ public sealed class ArenaAdaptiveSession : MonoBehaviour
     public static string[] SavedVersions()
     {
         string root=Path.Combine(Application.persistentDataPath,"PlayerAdaptation");
-        if(!Directory.Exists(root)) return new string[0];
-        return Directory.GetDirectories(root).OrderByDescending(Path.GetFileName)
+        var saved=(!Directory.Exists(root) ? new string[0] : Directory.GetDirectories(root)).OrderByDescending(Path.GetFileName)
             .Select(d=>Path.Combine(d,"trainer")).Where(Directory.Exists)
             .Select(d=>Directory.GetDirectories(d,"version-*").Where(v=>File.Exists(Path.Combine(v,"COMMITTED.json"))).OrderByDescending(Path.GetFileName).FirstOrDefault())
-            .Where(d=>d!=null).ToArray();
+            .Where(d=>d!=null);
+        var packaged=Directory.Exists(ArenaModelPaths.PackagedTrainer)
+            ? Directory.GetDirectories(ArenaModelPaths.PackagedTrainer,"version-*").Where(v=>File.Exists(Path.Combine(v,"COMMITTED.json"))).OrderByDescending(Path.GetFileName).Take(1)
+            : Enumerable.Empty<string>();
+        return saved.Concat(packaged).ToArray();
     }
     private void RestoreSummary()
     {
@@ -81,7 +84,7 @@ public sealed class ArenaAdaptiveSession : MonoBehaviour
                 throw new InvalidOperationException("Stop the research trainer and re-enter Play Mode first.");
             string python=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"anaconda3/envs/adaptive-arena/python.exe");
             string script=Path.Combine(Path.GetDirectoryName(Application.dataPath),"training/adaptive_bridge.py");
-            string source=Path.Combine(ArenaExperimentStore.Root,ArenaTrainedOpponent.SourceRun,"trainer/checkpoint/ArenaDuel/checkpoint.pt");
+            string source=ArenaModelPaths.SourceCheckpoint;
             if(!File.Exists(python) || !File.Exists(script) || !File.Exists(source))
                 throw new FileNotFoundException("Adaptive Python environment, bridge or original trainable checkpoint is missing.");
             RestoreSummary();seed=Guid.NewGuid().GetHashCode() & int.MaxValue;

@@ -1,0 +1,28 @@
+{
+  "scope": "human-vs-adaptive-sampled-policy",
+  "sourceRun": "20261202-223014-e29d74fa",
+  "transform": "reflect-right-start-v1",
+  "status": "Packaged version-36 milestone; resume into a new local session",
+  "error": "",
+  "aiWins": 18,
+  "aiLosses": 36,
+  "doubleKnockouts": 0,
+  "updates": 36,
+  "version": 36,
+  "lastUpdateSamples": 1624,
+  "resumeSupported": true,
+  "resumeFrom": null,
+  "seed": 260326979,
+  "recentWins": [
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true
+  ]
+}

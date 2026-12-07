@@ -173,3 +173,10 @@ LightingData.asset     binary
 # Keep the two tiny prototype sprites in Git.
 Assets/_Game/Art/ArenaSquare.png -filter -diff -merge -text
 Assets/_Game/Art/ArenaCircle.png -filter -diff -merge -text
+
+# Small portable trained checkpoints are ordinary Git binary files.
+*.pt -text -filter -diff -merge
+*.onnx -text -filter -diff -merge
+
+# Hash manifests require byte-identical model metadata on Windows and Unix.
+models/** -text

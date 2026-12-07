@@ -55,7 +55,7 @@ public sealed class ArenaAdaptiveUnityCheck : MonoBehaviour
         try {
             string python=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"anaconda3/envs/adaptive-arena/python.exe");
             string script=Path.Combine(Path.GetDirectoryName(Application.dataPath),"training/adaptive_bridge.py");
-            string source=Path.Combine(ArenaExperimentStore.Root,ArenaTrainedOpponent.SourceRun,"trainer/checkpoint/ArenaDuel/checkpoint.pt");
+            string source=ArenaModelPaths.SourceCheckpoint;
             trainer=new System.Diagnostics.Process {StartInfo=new System.Diagnostics.ProcessStartInfo {
                 FileName=python,Arguments="\""+script+"\" --checkpoint \""+source+"\" --output \""+Path.Combine(folder,"trainer")+"\" --port 5017",
                 UseShellExecute=false,CreateNoWindow=true,WindowStyle=System.Diagnostics.ProcessWindowStyle.Hidden,RedirectStandardOutput=true,RedirectStandardError=true }};

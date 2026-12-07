@@ -53,3 +53,8 @@ The configured Windows research PC uses the existing `anaconda3/envs/adaptive-ar
 Saved experiments, adaptive model versions and player matches live under Unity's `Application.persistentDataPath` (`%USERPROFILE%/AppData/LocalLow/DefaultCompany/AdaptiveArena` on this PC). They are preserved independently of project asset cleanup. Historical research documents describe the settings used at the time, rather than necessarily the latest gameplay configuration.
 
 Unity generates Library, Temp, Logs, IDE project files and ML-Agents timer files. These are ignored by Git; timer files may reappear under Assets when ML-Agents exits. They are profiler output, not match results. See [cleanup notes](docs/PROJECT_CLEANUP.md).
+
+
+## Included trained models
+
+The frozen baseline and adapted **version 36** are bundled with this repository, including trainable checkpoints and optimizer state. A normal pull retrieves the model files; no retraining is required. The Adaptive AI selector lists the bundled version alongside local saves. See [model setup and verification](docs/MODELS.md).
